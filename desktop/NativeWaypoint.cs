@@ -163,31 +163,23 @@ internal sealed partial class NativeWaypoint
         await Task.Delay(450);
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            if (await HasSavedName(name, pixel))
+            if (await HasSavedName(name))
                 return;
             await Task.Delay(350);
         }
         throw new InvalidOperationException("已提交路径，但未能在原版地图确认名称。请在左侧路径列表核对。");
     }
 
-    private async Task<bool> HasSavedName(string name, Point pixel)
+    private async Task<bool> HasSavedName(string name)
     {
         double ui = map.Width / 712.0;
         var list = new Rectangle(map.X - (int)(340 * ui), map.Y + (int)(45 * ui),
             (int)(300 * ui), (int)(368 * ui));
-        var marker = new Rectangle(pixel.X - (int)(165 * ui), pixel.Y - (int)(75 * ui),
-            (int)(330 * ui), (int)(100 * ui));
         list.Intersect(client);
-        marker.Intersect(client);
-        foreach (var region in new[] { list, marker })
-        {
-            if (region.Width <= 0 || region.Height <= 0)
-                continue;
-            using var image = game.Capture(region);
-            if (HasCoordinateSuffix(await ReadText(image), name))
-                return true;
-        }
-        return false;
+        if (list.Width <= 0 || list.Height <= 0)
+            return false;
+        using var image = game.Capture(list);
+        return HasCoordinateSuffix((await Recognize(image, coordinateReader)).Text, name);
     }
 
     private async Task<string> ReadText(Bitmap image)
